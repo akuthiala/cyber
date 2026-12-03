@@ -144,10 +144,12 @@ def topbar(crumbs):
 </header>'''
 
 
+FOOT = '<footer class="vp-foot"><i>The Vanishing Perimeter</i> by Ashish Kuthiala · Written with the assistance of AI</footer>'
 HEAD = '''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">
+<meta name="author" content="Ashish Kuthiala">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/book.css"><link rel="stylesheet" href="assets/site.css">
@@ -159,6 +161,7 @@ os.makedirs(os.path.join(OUT, "assets"), exist_ok=True)
 os.makedirs(os.path.join(OUT, "maps"), exist_ok=True)
 
 START = f'''<section class="sheet vp-start" id="start"><h1>Read it your way</h1>
+<p class="vp-byline">By Ashish Kuthiala · Written with the assistance of AI</p>
 <p>A free field guide to how large enterprises get attacked and how they defend themselves, written for newcomers. Every chapter links to the glossary, to related chapters and to the interactive risk map. Use the <b>↩ Back</b> button that appears after you follow a link to return to where you were.</p>
 <div class="vp-cards">
 <a class="vp-card" href="primer.html"><b>Read the book</b><span>Start with the fifteen-minute primer, then eleven chapters in three parts.</span></a>
@@ -218,7 +221,7 @@ for idx, (ids, fn, label, short, pt) in enumerate(PAGES):
     title = BOOK if fn == "index.html" else f"{label.split(' · ')[-1]} · {BOOK}"
     doc = (HEAD.format(title=html.escape(title), desc=DESC)
            + f'<body data-page="{fn}" data-short="{html.escape(short)}">' + svgdefs + topbar(crumbs)
-           + '<div class="wrap">' + rail(fn, body) + "<main id=\"main\">" + body + "".join(pn) + "</main></div>"
+           + '<div class="wrap">' + rail(fn, body) + "<main id=\"main\">" + body + "".join(pn) + FOOT + "</main></div>"
            + '<div class="vp-back" id="vp-back" hidden><button type="button"></button><button type="button" class="vp-x" aria-label="Dismiss">×</button></div>'
            + "</body></html>")
     open(os.path.join(OUT, fn), "w", encoding="utf-8").write(doc)
@@ -268,14 +271,14 @@ assert "claude.ai" not in m
 m = m.replace('const go=()=>{', 'const go=()=>{window.VP&&VP.mark();', 1)
 m = re.sub(r'<a href="(https?://[^"]+)"', r'<a href="\1" target="_blank" rel="noopener"', m)
 m = m.replace("<title>Enterprise Cyber Risk Watch Map</title>",
-              f"<title>Enterprise Cyber Risk Watch Map · {BOOK}</title>\n<meta name=\"description\" content=\"{DESC}\">")
+              f"<title>Enterprise Cyber Risk Watch Map · {BOOK}</title>\n<meta name=\"description\" content=\"{DESC}\">\n<meta name=\"author\" content=\"Ashish Kuthiala\">")
 m = m.replace("</head>", '<link rel="stylesheet" href="assets/site.css">\n<script src="assets/data.js" defer></script><script src="assets/site.js" defer></script>\n</head>', 1)
 mapcrumbs = [f'<a href="index.html">{BOOK}</a>', '<a href="ch10.html">Chapter 10</a>', '<span aria-current="page">Interactive risk map</span>']
 m = m.replace("<body>", '<body data-page="map.html" data-short="Risk map" class="vp-mappage">' + topbar(mapcrumbs)
               + '<div class="wrap vp-mapwrap">' + rail("map.html", "") + '<div class="vp-mapmain">', 1)
 m = m.replace('<div class="wrap">\n  <header>', '<div class="wrap vp-inner">\n  <header>', 1)
 m = m.replace('\n<script>\nconst DOCS', '\n<nav class="vp-pn" aria-label="Previous and next"><a class="prev" href="ch10.html"><small>← In the book</small>Chapter 10 · The cyber risk watch map</a>'
-              '<a class="next" href="ch11.html"><small>Next →</small>Chapter 11 · One app request, end to end</a></nav>'
+              '<a class="next" href="ch11.html"><small>Next →</small>Chapter 11 · One app request, end to end</a></nav>' + FOOT +
               '</div></div><div class="vp-back" id="vp-back" hidden><button type="button"></button><button type="button" class="vp-x" aria-label="Dismiss">×</button></div>\n<script>\nconst DOCS', 1)
 assert m.count("vp-mapmain") == 1 and m.count('id="vp-back"') == 1
 open(os.path.join(OUT, "map.html"), "w", encoding="utf-8").write(m)
