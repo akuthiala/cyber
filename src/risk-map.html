@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Cyber Risk Watch Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one map of the whole enterprise as stacked layers (govern > people & identity > estate > ecosystem > operate),
+   each block colored by current pressure, then a detail card per area and a board KRI sheet. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --ink:#152033; --muted:#5a6578; --line:#d5dbe5;
+  --accent:#1f5fbf; --accent-soft:#e3ecfa;
+  --crit:#c42b3a; --high:#c77a0a; --elev:#4f7aa8;
+  --crit-soft:#fbe7e9; --high-soft:#fcf0dc; --elev-soft:#e6eef7;
+  --display:"Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body:"Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e141d; --surface:#161e2a; --ink:#e4e9f1; --muted:#9aa6b8; --line:#2a3546;
+    --accent:#6fa1ee; --accent-soft:#1b2a42;
+    --crit:#f06b77; --high:#f0a83c; --elev:#7fa6d4;
+    --crit-soft:#3a1a20; --high-soft:#3a2a12; --elev-soft:#1b2838;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e141d; --surface:#161e2a; --ink:#e4e9f1; --muted:#9aa6b8; --line:#2a3546;
+  --accent:#6fa1ee; --accent-soft:#1b2a42;
+  --crit:#f06b77; --high:#f0a83c; --elev:#7fa6d4;
+  --crit-soft:#3a1a20; --high-soft:#3a2a12; --elev-soft:#1b2838;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(16px,3vw) 64px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:700;margin-bottom:6px}
+h3{font-size:18px;font-weight:700}
+.lede{max-width:72ch;color:var(--muted);margin:10px 0 0}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+section{margin-top:40px}
+.sub{color:var(--muted);max-width:72ch;margin:0 0 16px}
+
+/* stats strip */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:24px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.stat b{display:block;font-family:var(--display);font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{display:block;font-size:14px;margin-top:4px}
+.stat cite{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:6px}
+
+/* map */
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0}
+.svgscroll{overflow-x:auto}
+.svgscroll svg{display:block;width:100%;min-width:900px;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:12px;max-width:90ch}
+.legend{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:14px;margin:12px 0 0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+svg .blk{cursor:pointer}
+svg .blk:hover rect.box, svg .blk:focus rect.box{stroke:var(--accent);stroke-width:2}
+svg .blk.dim{opacity:.18}
+svg text{fill:var(--ink);font-family:var(--body)}
+svg .t{font-family:var(--display);font-weight:700;font-size:13.5px}
+svg .i{font-size:11.5px;fill:var(--muted)}
+svg .n{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+svg .lyr{font-family:var(--mono);font-size:10px;letter-spacing:.08em;fill:var(--accent)}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{font:600 14px var(--body);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.filters .lbl{font-size:14px;color:var(--muted);align-self:center;margin-right:4px}
+
+/* chain */
+.chain svg{display:block;width:100%;min-width:900px;height:auto}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--elev);border-radius:8px;padding:18px 20px;scroll-margin-top:16px}
+.card.critical{border-left-color:var(--crit)}
+.card.high{border-left-color:var(--high)}
+.card.hidden{display:none}
+.card.flash{box-shadow:0 0 0 3px var(--accent)}
+.chead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;justify-content:space-between}
+.num{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+.pill{font:600 12px var(--mono);padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.pill.critical{background:var(--crit-soft);color:var(--crit)}
+.pill.high{background:var(--high-soft);color:var(--high)}
+.pill.elevated{background:var(--elev-soft);color:var(--elev)}
+.owner{font-size:14px;color:var(--muted);margin:6px 0 0}
+.owner strong{color:var(--ink)}
+.keystat{background:var(--accent-soft);border-radius:6px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.card h4{font-family:var(--mono);font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:600}
+.card ul{margin:0;padding-left:18px;font-size:15px}
+.card li{margin:3px 0}
+table.sig{width:100%;border-collapse:collapse;font-size:14px}
+table.sig td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+table.sig td:last-child{font-family:var(--mono);font-size:12.5px;white-space:nowrap;text-align:right;color:var(--ink);padding-left:12px}
+.vend{font-size:14px;line-height:1.7}
+.vend a{margin-right:4px}
+.deeper{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+
+/* KRI */
+.tblwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table.kri{width:100%;border-collapse:collapse;font-size:15px;min-width:760px}
+table.kri th{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+table.kri td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+table.kri tr:last-child td{border-bottom:none}
+table.kri td.t{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.sources ol{font-size:14px;padding-left:20px;max-width:100ch}
+.sources li{margin:4px 0}
+@media print{.card,.figure,.stat,tr{break-inside:avoid}}
+.note{font-size:14px;color:var(--muted);max-width:90ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">CISO view · large enterprise · updated December 2026</div>
+    <h1>Enterprise Cyber Risk Watch Map</h1>
+    <p class="lede">Every place cyber risk lives in a large enterprise, what a security leader worries about there, and the signals that tell them whether it is getting better or worse. Click any block on the map to jump to its detail card, or filter by the leader who owns it.</p>
+  </header>
+
+  <div class="stats" aria-label="2026 threat landscape headline numbers">
+    <div class="stat"><b>31%</b><span>of breaches start with vulnerability exploitation, now ahead of stolen credentials</span><cite><a href="#src">Verizon DBIR 2026</a></cite></div>
+    <div class="stat"><b>48%</b><span>of breaches involve a third party, up 60% year over year</span><cite><a href="#src">Verizon DBIR 2026</a></cite></div>
+    <div class="stat"><b>29 min</b><span>average eCrime breakout time; fastest seen was 27 seconds</span><cite><a href="#src">CrowdStrike GTR 2026</a></cite></div>
+    <div class="stat"><b>22 sec</b><span>median hand-off from initial access to a second threat group (8+ hours in 2022)</span><cite><a href="#src">Mandiant M-Trends 2026</a></cite></div>
+    <div class="stat"><b>$4.99M</b><span>global average breach cost; $11.5M in the US; 247-day lifecycle</span><cite><a href="#src">IBM Cost of a Data Breach 2026</a></cite></div>
+    <div class="stat"><b>92%</b><span>of organizations with AI-related incidents lacked proper AI access controls</span><cite><a href="#src">IBM Cost of a Data Breach 2026</a></cite></div>
+    <div class="stat"><b>28%</b><span>of ransomware victims paid in 2025, a record low (about $820M); paying a sanctioned group breaks the law</span><cite><a href="#src">Chainalysis via The Register</a></cite></div>
+  </div>
+
+  <section aria-labelledby="map-h">
+    <div class="eyebrow">The map</div>
+    <h2 id="map-h">Where risk lives, layer by layer</h2>
+    <p class="sub">Read top to bottom: governance sets appetite, people and identity are the control plane, the technology estate is what attackers touch, the ecosystem extends the perimeter, and the operating layer finds, contains and recovers.</p>
+    <div class="filters" role="group" aria-label="Filter by owner">
+      <span class="lbl">Owner:</span>
+      <button class="chip" data-f="all" aria-pressed="true">All areas</button>
+      <button class="chip" data-f="CISO" aria-pressed="false">CISO</button>
+      <button class="chip" data-f="GRC" aria-pressed="false">Dir. GRC</button>
+      <button class="chip" data-f="IAM" aria-pressed="false">Dir. IAM</button>
+      <button class="chip" data-f="SecOps" aria-pressed="false">Dir. SecOps</button>
+      <button class="chip" data-f="Arch" aria-pressed="false">Dir. Arch &amp; Eng</button>
+      <button class="chip" data-f="AppSec" aria-pressed="false">Dir. AppSec</button>
+      <button class="chip" data-f="Data" aria-pressed="false">Dir. Data Security</button>
+      <button class="chip" data-f="AI" aria-pressed="false">Head of AI Security</button>
+      <button class="chip" data-f="FinCrime" aria-pressed="false">CCO / Financial crime</button>
+    </div>
+    <figure class="figure" style="margin-top:12px">
+      <div class="svgscroll"><svg id="map" viewBox="0 0 1200 656" role="img" aria-label="Map of seventeen enterprise risk areas in five layers, each colored by current risk pressure: nine critical, seven high, one elevated."></svg></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--crit)"></span>Critical pressure</span>
+        <span><span class="sw" style="background:var(--high)"></span>High</span>
+        <span><span class="sw" style="background:var(--elev)"></span>Elevated</span>
+        <span class="note">Pressure is my 2026 read of attacker focus plus regulatory heat for a typical large enterprise; adjust for your industry.</span>
+      </div>
+      <figcaption>Seventeen risk areas in five layers. The three lines in each block are what a CISO checks first there.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="infra-h">
+    <div class="eyebrow">The infrastructure</div>
+    <h2 id="infra-h">The pieces of the enterprise, and where each risk sits on them</h2>
+    <p class="sub">The same seventeen areas, pinned to the actual systems they live on. Numbered badges match the map above. The red dashed line traces the ransomware path Mandiant saw most in 2025: through the edge, into identity, onto the hypervisors, then the backups.</p>
+    <figure class="figure">
+      <div class="svgscroll"><svg id="infra" viewBox="0 0 1200 844" role="img" aria-label="Architecture of a large enterprise: outside parties, edge controls, an identity plane, four estates (offices, data center, cloud and SaaS, OT), software build and backup systems, and security operations, with numbered risk badges and a ransomware path from VPN to Active Directory to hypervisors to backups."></svg></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--crit)"></span>Critical-pressure area</span>
+        <span><span class="sw" style="background:var(--high)"></span>High</span>
+        <span><span class="sw" style="background:var(--elev)"></span>Elevated</span>
+        <span><svg width="34" height="10" aria-hidden="true" style="vertical-align:middle"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--crit)" stroke-width="2.5" stroke-dasharray="6 4"/></svg> Typical ransomware path</span>
+        <span><svg width="34" height="10" aria-hidden="true" style="vertical-align:middle"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"/></svg> Logs and telemetry</span>
+      </div>
+      <figcaption>Identity sits across everything because every person, service and AI agent authenticates through it; that is why it is both the most valuable control and the most valuable target. Ransomware path from M-Trends 2026, which reports crews going after identity services, virtualization management and backup infrastructure to block recovery.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="chain-h" class="chain">
+    <div class="eyebrow">Why the areas connect</div>
+    <h2 id="chain-h">One intrusion crosses six areas, most of them within an hour</h2>
+    <p class="sub">A typical 2025–26 intrusion path, with the clock times reported this year. This is why siloed ownership fails: each hop lands in a different leader's area.</p>
+    <figure class="figure">
+      <div class="svgscroll"><svg id="chain" viewBox="0 0 1200 210" role="img" aria-label="Attack chain: entry through an edge exploit or vishing, hand-off in 22 seconds, identity takeover, lateral movement within 29 minutes, then data theft or ransomware hitting backups, and a disclosure clock of four business days."></svg></div>
+      <figcaption>Entry figures from M-Trends 2026 (exploits 32%, voice phishing 11% of intrusions); speed from CrowdStrike GTR 2026; ransomware targeting of backups, identity and hypervisors from M-Trends 2026; disclosure clocks from the SEC rule and NIS2.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="cards-h">
+    <div class="eyebrow">Area by area</div>
+    <h2 id="cards-h">What I worry about, what can go wrong, and what I measure</h2>
+    <p class="sub">Targets are typical large-enterprise goals, not standards; set them against your risk appetite. Vendors are representative leaders, not an endorsement or a complete list.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="kri-h">
+    <div class="eyebrow">For the board</div>
+    <h2 id="kri-h">The thirteen risk indicators that roll up</h2>
+    <p class="sub">The board does not want 200 metrics. These are the ones that summarize the map, each tied to a question a director actually asks.</p>
+    <div class="tblwrap">
+      <table class="kri">
+        <thead><tr><th>Indicator</th><th>Board question it answers</th><th>Typical target</th><th>Area</th></tr></thead>
+        <tbody id="kri"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sources" id="src" aria-labelledby="src-h">
+    <div class="eyebrow">Sources</div>
+    <h2 id="src-h">Where the numbers come from</h2>
+    <ol>
+      <li>Verizon, <a href="https://www.verizon.com/about/news/breach-industry-wide-dbir-finds">2026 Data Breach Investigations Report announcement</a> (May 2026): exploitation 31%, third parties 48%, frequent employee AI use 15% to 45%, shadow AI third most common non-malicious leak.</li>
+      <li>IBM, Cost of a Data Breach 2026, summarized by <a href="https://www.esecurityplanet.com/cybersecurity/ibm-2026-cost-of-a-data-breach-report-key-findings/">eSecurity Planet</a>: $4.99M global, $11.5M US, 247-day lifecycle, 92% lacked AI access controls, 53% unencrypted data, $1.93M saved by security AI and automation.</li>
+      <li>CrowdStrike, <a href="https://crowdstrike.com/en-us/press-releases/2026-crowdstrike-global-threat-report">2026 Global Threat Report</a> (Feb 2026): 29-minute average breakout, 27-second fastest, AI-enabled adversary operations up 89%, cloud intrusions up 37%, 42% of vulnerabilities exploited before disclosure.</li>
+      <li>Google Mandiant, <a href="https://cloud.google.com/blog/topics/threat-intelligence/m-trends-2026">M-Trends 2026</a> (Mar 2026): 14-day median dwell time, 122 days for espionage and North Korean IT workers, exploits 32% and voice phishing 11% of intrusions, 22-second hand-off, time to exploit of minus 7 days, 52% internal detection, ransomware hitting backups, identity and virtualization.</li>
+      <li>Disclosure and regulatory clocks: <a href="https://www.sec.gov/newsroom/press-releases/2023-139">SEC cybersecurity disclosure rule</a> (Form 8-K Item 1.05, four business days after a materiality determination); <a href="https://digital-strategy.ec.europa.eu/en/policies/nis2-directive">EU NIS2</a> (24-hour early warning, 72-hour notification); <a href="https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act">EU Cyber Resilience Act</a> (exploited-vulnerability reporting from 11 September 2026); <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV catalog</a>.</li>
+      <li>Certificate lifetimes: <a href="https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/">CA/Browser Forum Ballot SC-081v3</a> (200 days from March 2026, 100 days from March 2027, 47 days from March 2029).</li>
+      <li>Financial crime and sanctions: <a href="https://www.lbkmlaw.com/news-events-ofac-enforcement-update-october-2026.html">Lewis Baach, OFAC enforcement update</a> (Oct 2026, Bank of America); <a href="https://fincen.gov/news/news-releases/fincen-assesses-record-13-billion-penalty-against-td-bank">FinCEN, TD Bank penalty</a> (Oct 2024); <a href="https://www.mayerbrown.com/en/insights/publications/2026/04/out-with-the-old-in-with-the-risk-based-fincen-proposes-fundamental-reform-of-aml-cft-program-requirements">Mayer Brown on FinCEN's April 2026 AML program proposal</a>; <a href="https://deriskhub.com/blog/eu-amlr-timeline">EU AMLR and AMLA timeline</a>; <a href="https://www.ropesgray.com/en/insights/viewpoints/2026/07/102n9qk/ofac-and-ofsi-publish-joint-comparative-guidance-on-u-s-and-uk-sanctions-regimes">Ropes &amp; Gray on OFAC and OFSI ownership rules</a> (Jul 2026); <a href="https://www.wilmerhale.com/en/sitecore/content/whlaunch/home/research/news-publications/20260625-a-new-era-of-enforcement-in-uk-sanctions">WilmerHale on UK sanctions enforcement</a> (Jun 2026); <a href="https://www.thompsonhinesmartrade.com/2026/11/bis-extends-affiliates-rule-until-january-2027/">Thompson Hine, BIS extends Affiliates Rule suspension to 10 Jan 2027</a> (Nov 2026); <a href="https://ofac.treasury.gov/system/files/126/ofac_ransomware_advisory.pdf">OFAC ransomware advisory</a>; <a href="https://www.theregister.com/2026/02/27/ransomware_chainalysis/">The Register on Chainalysis 2025 ransomware payments</a> (Feb 2026).</li>
+      <li>Project research this map builds on: <a href="https://claude.ai/artifact/LzdbzcMzYDhvNtVeUprTfR">Org chart</a>, <a href="https://claude.ai/artifact/1oEafjKy2VyjNRuuQFYvHS">Persona profiles</a>, <a href="https://claude.ai/artifact/6QTW57vypxc3d95bTLH5Bi">Challenges, tools and AI-era gaps</a>, <a href="https://claude.ai/artifact/Tik9MUXHAwwgbdNw78DZ2F">Regulatory landscape</a>, <a href="https://claude.ai/artifact/HQQEsYeYbAMvA71hrgm3Gk">AI and enterprise security</a>, <a href="https://claude.ai/artifact/JpYStxycysUxAGkiDREgge">Credentials and secrets</a>, <a href="https://claude.ai/artifact/FWKdmVkBB6j3nz2nCQxnFQ">Embedded components</a>, <a href="https://claude.ai/artifact/66qqr4JDLEcsAgK2FoWwen">Visibility gaps</a>, and the ebook <a href="https://claude.ai/artifact/UKeaTqSctrNo1HyFhsq4gv">The Vanishing Perimeter</a> (chapter 5 on financial crime).</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+const DOCS={
+  org:["Org chart","https://claude.ai/artifact/LzdbzcMzYDhvNtVeUprTfR"],
+  per:["Persona profiles","https://claude.ai/artifact/1oEafjKy2VyjNRuuQFYvHS"],
+  chal:["Challenges, tools and AI-era gaps","https://claude.ai/artifact/6QTW57vypxc3d95bTLH5Bi"],
+  reg:["Regulatory landscape","https://claude.ai/artifact/Tik9MUXHAwwgbdNw78DZ2F"],
+  ai:["AI and enterprise security","https://claude.ai/artifact/HQQEsYeYbAMvA71hrgm3Gk"],
+  book:["The Vanishing Perimeter, ch. 5 (financial crime)","https://claude.ai/artifact/UKeaTqSctrNo1HyFhsq4gv"],
+  sec:["Credentials and secrets","https://claude.ai/artifact/JpYStxycysUxAGkiDREgge"],
+  emb:["Embedded components","https://claude.ai/artifact/FWKdmVkBB6j3nz2nCQxnFQ"],
+  vis:["Visibility gaps","https://claude.ai/artifact/66qqr4JDLEcsAgK2FoWwen"]
+};
+const A=[
+{id:"gov",name:"Governance, risk & compliance",p:"high",tags:["CISO","GRC"],
+ owner:"CISO with Director of GRC",peers:"CRO, General Counsel, CFO, Internal Audit, board audit or risk committee",
+ map:["Board risk appetite in dollars","Disclosure & notification clocks","Overlapping regulations","Exceptions & insurance terms"],
+ stat:"Average breach now costs $4.99M globally and $11.5M in the US (IBM 2026), so the board wants loss in dollars, not control counts.",
+ worry:["Whether the board can see risk as expected loss and trend, not a heat map of red and amber","Accurate, timely disclosure: SEC Form 8-K Item 1.05 four business days after a materiality call; NIS2 24-hour early warning; DORA major-incident reporting","Overlap across NIS2, DORA, NYDFS Part 500, PCI DSS 4.0.1, HIPAA, the EU Cyber Resilience Act and AI rules, each with its own evidence","Personal liability for the CISO and officers if statements to investors or regulators prove wrong"],
+ wrong:["A materiality decision drags past the clock, or the filing understates what is known","Risk exceptions renew silently for years and the risk is owned by nobody senior","An insurer denies a claim because an attested control (such as MFA everywhere) was not in place"],
+ sig:[["Top risks quantified in dollars, with quarter-over-quarter trend","all top 10"],["Risk exceptions past expiry","0"],["Repeat audit or regulator findings","0"],["Control test pass rate (continuous controls monitoring)",">95%"],["Incident-to-materiality-decision time","<48 h"],["Insurance limit vs modeled severe loss","covered or accepted"]],
+ v:[["ServiceNow IRM","https://www.servicenow.com/products/integrated-risk-management.html"],["Archer","https://www.archerirm.com"],["OneTrust","https://www.onetrust.com"],["Vanta","https://www.vanta.com"],["Safe Security (CRQ)","https://safe.security"],["Axio (CRQ)","https://axio.com"]],
+ d:["reg","org"]},
+{id:"people",name:"People & insiders",p:"critical",tags:["CISO","SecOps","GRC"],
+ owner:"CISO, delivered through security awareness (GRC) and insider risk (SecOps)",peers:"CHRO, General Counsel, help desk under the CIO, CFO for payment controls",
+ map:["Vishing & help-desk resets","Deepfake payment fraud","Insiders & fake IT workers"],
+ stat:"Voice phishing is now the second most common intrusion vector at 11% (M-Trends 2026); mobile social engineering succeeds 40% more often than email phishing (DBIR 2026).",
+ worry:["Callers impersonating employees to get the help desk to reset MFA or enroll a new device","Deepfake voice or video of an executive authorizing a payment or bank-detail change","North Korean IT workers hired under stolen identities (122-day median dwell, M-Trends 2026)","Leavers and disgruntled insiders taking data; security team burnout and turnover"],
+ wrong:["One help-desk call leads to domain admin within an hour","A seven-figure wire to a fraudulent account after a convincing video call","A remote contractor quietly exfiltrates source code for months"],
+ sig:[["Help-desk resets done without strong identity proofing","0"],["Phishing report rate vs click rate in simulations","report >70%, click <3%"],["Payment or bank-detail changes verified out of band","100%"],["Leaver access removed within 24 hours","100%"],["New hires passing document and liveness verification","100%"],["High-risk users flagged by insider-risk analytics, reviewed weekly","trend down"]],
+ v:[["KnowBe4","https://www.knowbe4.com"],["Proofpoint","https://www.proofpoint.com"],["Abnormal AI","https://abnormal.ai"],["Adaptive Security","https://www.adaptivesecurity.com"],["DTEX","https://www.dtexsystems.com"],["Persona (ID verification)","https://withpersona.com"]],
+ d:["per","ai"]},
+{id:"identity",name:"Identity & access",p:"critical",tags:["IAM","CISO"],
+ owner:"Director of IAM",peers:"CIO (directory and SSO), HR (joiner-mover-leaver), application owners",
+ map:["MFA gaps & token theft","Standing admin privilege","Machine & agent identities"],
+ stat:"Access is handed to a second threat group in a median 22 seconds (M-Trends 2026); ransomware crews go straight for identity services.",
+ worry:["Phishing-resistant MFA everywhere, especially admins and the help desk","Session cookie and token theft that bypasses MFA entirely","Non-human identities (service accounts, API keys, OAuth apps, AI agents) that far outnumber people and have no owner","The identity provider itself as a single point of total compromise"],
+ wrong:["IdP or Active Directory compromise means every system is compromised","A dormant admin account or an over-scoped OAuth app becomes the way in","An AI agent with a broad service token acts on a malicious instruction"],
+ sig:[["Workforce on phishing-resistant MFA (FIDO2 or passkeys)",">95%; admins 100%"],["Standing privileged accounts (vs just-in-time)","trend to 0"],["Accounts dormant over 90 days","0"],["Non-human identities with a named owner and rotation","100%"],["Access certifications completed on time",">98%"],["Identity threat detections (token replay, impossible travel) triaged within SLA","100%"]],
+ v:[["Okta","https://www.okta.com"],["Microsoft Entra","https://www.microsoft.com/en-us/security/business/microsoft-entra"],["CyberArk","https://www.cyberark.com"],["SailPoint","https://www.sailpoint.com"],["Silverfort","https://www.silverfort.com"],["Astrix","https://astrix.security"]],
+ d:["sec","chal"]},
+{id:"secrets",name:"Secrets, keys & cryptography",p:"high",tags:["Arch","IAM","AppSec"],
+ owner:"Director of Security Architecture & Engineering, with IAM and AppSec",peers:"CTO and platform engineering, PKI team",
+ map:["Leaked secrets in code","Certificate expiry outages","Post-quantum migration"],
+ stat:"TLS certificate lifetimes drop to 200 days (Mar 2026), 100 (Mar 2027) and 47 (Mar 2029) under CA/B Forum SC-081; manual renewal will fail.",
+ worry:["Hard-coded secrets in repos, CI logs, tickets, chat and AI prompts","Certificate sprawl and outages as lifetimes shrink","A cryptographic inventory for post-quantum migration; NIST IR 8547 deprecates RSA and ECC after 2030","Harvest-now, decrypt-later collection of long-lived sensitive data"],
+ wrong:["A leaked cloud key is used within minutes of being pushed to a public repo","An expired certificate takes down a customer-facing service","Long-retention data is exposed years later once quantum decryption arrives"],
+ sig:[["Time to revoke a detected live secret","<24 h"],["Secrets served from a vault vs static",">90%"],["Certificates auto-renewed vs manual",">95%"],["Certificates expiring in 30 days without an owner","0"],["Applications with a cryptographic inventory","rising to 100%"],["External TLS endpoints offering hybrid post-quantum key exchange","tracked quarterly"]],
+ v:[["HashiCorp Vault","https://www.hashicorp.com/products/vault"],["GitGuardian","https://www.gitguardian.com"],["Keyfactor","https://www.keyfactor.com"],["CyberArk Machine Identity (Venafi)","https://www.cyberark.com"],["SandboxAQ","https://www.sandboxaq.com"]],
+ d:["sec","vis"]},
+{id:"endpoints",name:"Endpoints & devices",p:"high",tags:["SecOps","Arch"],
+ owner:"Director of SecOps (EDR) with Architecture & Engineering",peers:"CIO end-user computing, server and virtualization teams",
+ map:["EDR coverage gaps","Unmanaged & BYOD devices","Browser & embedded libs"],
+ stat:"Ransomware groups now target hypervisors and virtualization management planes, where EDR usually cannot run (M-Trends 2026).",
+ worry:["EDR missing from servers, VMs, hypervisors and contractor laptops","Infostealers harvesting browser sessions and saved credentials","The browser as the new endpoint: extensions, session theft, GenAI copy-paste","Embedded third-party components (Chromium, Electron, OpenSSL) inside desktop apps that patch slowly"],
+ wrong:["One unprotected server becomes the staging point for mass encryption","Stolen session cookies from a personal device unlock corporate SaaS","A known-exploited browser engine bug sits inside an app nobody tracks"],
+ sig:[["EDR coverage vs the asset inventory",">99%"],["EDR in block (prevention) mode",">98%"],["Devices outside patch SLA","<5%"],["Users with local admin rights","<2%"],["Corporate credentials found in infostealer logs","each one reset in 24 h"],["Apps with embedded components inventoried (SBOM)","rising"]],
+ v:[["CrowdStrike","https://www.crowdstrike.com"],["SentinelOne","https://www.sentinelone.com"],["Microsoft Defender for Endpoint","https://www.microsoft.com/en-us/security/business/endpoint-security/microsoft-defender-endpoint"],["Tanium","https://www.tanium.com"],["Jamf","https://www.jamf.com"],["Island (enterprise browser)","https://www.island.io"]],
+ d:["emb","chal"]},
+{id:"network",name:"Network & edge",p:"critical",tags:["Arch","SecOps"],
+ owner:"Director of Security Architecture & Engineering (network security)",peers:"CIO infrastructure and network operations",
+ map:["Edge device zero-days","Encrypted-traffic blind spots","Flat internal networks"],
+ stat:"Exploitation is the top initial vector at 31% (DBIR 2026) and 32% (M-Trends 2026); 42% of vulnerabilities were exploited before disclosure (CrowdStrike 2026).",
+ worry:["VPNs, firewalls and gateways exploited before a patch exists; they rarely run EDR","Encrypted Client Hello, QUIC and DNS over HTTPS removing what inspection can see","Flat networks that let one foothold reach everything","Legacy VPN still in use alongside zero trust access"],
+ wrong:["An edge appliance zero-day gives remote code execution on the perimeter","Exfiltration hides in encrypted traffic that is never inspected","Ransomware spreads east-west without hitting a control"],
+ sig:[["Internet-facing assets discovered vs in inventory","100% known"],["Time to patch or mitigate KEV-listed edge flaws","<72 h"],["Share of traffic that is inspectable (decrypt coverage)","tracked, rising"],["Share of traffic on QUIC or ECH","tracked"],["Critical zones segmented with tested rules",">90%"],["Remote users moved from VPN to zero trust access","rising to 100%"]],
+ v:[["Palo Alto Networks","https://www.paloaltonetworks.com"],["Zscaler","https://www.zscaler.com"],["Netskope","https://www.netskope.com"],["Cloudflare","https://www.cloudflare.com"],["Fortinet","https://www.fortinet.com"],["Corelight","https://corelight.com"]],
+ d:["vis","chal"]},
+{id:"cloud",name:"Cloud & SaaS",p:"high",tags:["Arch","IAM"],
+ owner:"Director of Security Architecture & Engineering (cloud security)",peers:"CTO or CIO platform teams, SaaS application owners",
+ map:["Misconfig & exposed storage","Over-privileged roles","SaaS tokens & integrations"],
+ stat:"Cloud intrusions rose 37%, and state-nexus cloud intrusions for intelligence collection rose 266% (CrowdStrike 2026).",
+ worry:["Misconfigurations that expose storage, databases or management APIs","Over-privileged cloud roles and long-lived access keys","SaaS-to-SaaS OAuth tokens, as in the 2025 Salesloft Drift campaign against Salesforce tenants","Control-plane logging that is off, short-lived or unmonitored"],
+ wrong:["A public bucket leaks millions of customer records","A stolen access key lets an attacker spin up resources or read data across accounts","A compromised integration token gives silent access to CRM data"],
+ sig:[["Critical misconfigurations open, and their age","0 over 7 days"],["Publicly exposed sensitive storage","0"],["Cloud identities with admin rights or unused permissions","trend down"],["Cloud accounts under posture management","100%"],["Third-party OAuth grants with high-risk scopes, reviewed","100%"],["Cloud audit logs enabled and retained 12 months","100%"]],
+ v:[["Wiz","https://www.wiz.io"],["Palo Alto Networks Cortex Cloud","https://www.paloaltonetworks.com/cortex/cloud"],["Orca Security","https://orca.security"],["AppOmni","https://appomni.com"],["Obsidian Security","https://www.obsidiansecurity.com"]],
+ d:["chal"]},
+{id:"apps",name:"Applications & SDLC",p:"high",tags:["AppSec"],
+ owner:"Director of Product Security / AppSec",peers:"CTO and engineering leaders, platform and DevOps",
+ map:["Critical vulns in prod","Open-source & package risk","CI/CD pipeline integrity"],
+ stat:"The EU Cyber Resilience Act requires reporting of actively exploited vulnerabilities in products from 11 September 2026.",
+ worry:["Critical vulnerabilities shipped to production faster than they are fixed","Malicious and compromised packages, such as the 2025 Shai-Hulud npm worm","AI-generated code volume outpacing review","Build pipeline compromise and unsigned artifacts; undocumented APIs"],
+ wrong:["A customer-facing API leaks data through broken authorization","A poisoned dependency ships to customers in a signed release","Stolen CI credentials let an attacker alter builds"],
+ sig:[["Critical vulnerabilities in production, mean time to fix","<15 days"],["Repos with code, dependency and secret scanning on",">95%"],["Products with a current SBOM","100% shipped"],["Malicious packages blocked at install","tracked"],["Builds signed with provenance (SLSA level 2+)","rising"],["APIs inventoried vs discovered in traffic","100% known"]],
+ v:[["Snyk","https://snyk.io"],["Semgrep","https://semgrep.dev"],["Checkmarx","https://checkmarx.com"],["GitHub Advanced Security","https://github.com/security/advanced-security"],["Endor Labs","https://www.endorlabs.com"],["Chainguard","https://www.chainguard.dev"],["Salt Security (API)","https://salt.security"]],
+ d:["emb","chal"]},
+{id:"data",name:"Data",p:"critical",tags:["Data","GRC"],
+ owner:"Director of Data Security",peers:"Chief Privacy Officer or General Counsel, Chief Data Officer",
+ map:["Where sensitive data lives","Exfiltration & leakage","Privacy & residency duties"],
+ stat:"53% of breached organizations had sensitive data unencrypted at rest or in transit, and 52% of breaches involved customer PII (IBM 2026).",
+ worry:["Not knowing where regulated and sensitive data lives across cloud, SaaS and AI pipelines","Overexposed data: open shares, broad groups, stale copies","Data pasted or synced into AI tools; shadow AI is now the third most common non-malicious leak (DBIR 2026)","Residency, retention and breach-notification duties (GDPR 72 hours)"],
+ wrong:["Data theft and extortion without any encryption","A copy of production data in an unmanaged test environment leaks","Regulated data crosses a border it legally cannot"],
+ sig:[["Data stores discovered and classified",">95%"],["Sensitive records with public or organization-wide access","0"],["Sensitive stores without encryption","0"],["Data-loss incidents, true-positive rate and trend","rising precision"],["Sensitive data sent to unsanctioned AI tools","trend down"],["Privacy breach assessments completed within 72 hours","100%"]],
+ v:[["Cyera","https://www.cyera.com"],["Varonis","https://www.varonis.com"],["BigID","https://bigid.com"],["Microsoft Purview","https://www.microsoft.com/en-us/security/business/microsoft-purview"],["Netskope DLP","https://www.netskope.com"]],
+ d:["chal","reg"]},
+{id:"ai",name:"AI & agents",p:"critical",tags:["AI","CISO","Data"],
+ owner:"Head of AI Security",peers:"CTO, Chief Data Officer, General Counsel, AI governance council",
+ map:["Shadow AI & leakage","Prompt injection","Agent permissions & actions"],
+ stat:"Frequent employee AI use jumped from 15% to 45% in a year (DBIR 2026); AI-driven incidents cost over $6M on average (IBM 2026).",
+ worry:["Unsanctioned AI apps and browser extensions seeing company data","Prompt injection against agents that read untrusted content and hold tool access","Agents and MCP servers with broad credentials and no inventory or owner","AI-generated phishing and deepfakes at scale; obligations under the EU AI Act and US state laws"],
+ wrong:["An agent reading a poisoned email or web page sends data out or changes records","A model or plugin from an unvetted source carries malicious code","Customer data used in an AI service in breach of contract or law"],
+ sig:[["AI apps in use vs sanctioned","gap closing"],["Agents inventoried, with owner and scoped credentials","100%"],["High-impact agent actions that need human approval","100%"],["Prompt-injection attempts detected and blocked","tracked"],["Sensitive data sent to AI services","trend down"],["Production AI systems red-teamed in the last 12 months","100%"]],
+ v:[["Zenity","https://www.zenity.io"],["Noma Security","https://noma.security"],["Lakera","https://www.lakera.ai"],["HiddenLayer","https://hiddenlayer.com"],["Pillar Security","https://www.pillar.security"]],
+ d:["ai","chal"]},
+{id:"ot",name:"OT, IoT & medical",p:"high",tags:["Arch","SecOps"],
+ owner:"OT security lead (often under Architecture & Engineering), dotted line to plant or clinical operations",peers:"COO, plant and facilities managers, clinical engineering",
+ map:["Unpatchable legacy systems","IT-to-OT pathways","Safety & downtime impact"],
+ stat:"In OT the risk is downtime and safety, not just data: recovery is measured in lost production hours.",
+ worry:["Controllers, HMIs and medical devices that cannot be patched or run agents","Remote vendor access straight into plant networks","IT ransomware that halts production because IT and OT are not separated","No complete inventory of what is on the plant floor"],
+ wrong:["IT ransomware forces a precautionary plant shutdown","A vendor remote-access tool is hijacked to reach controllers","A tampered process causes a safety incident"],
+ sig:[["Sites with passive OT asset inventory",">90%"],["IT-to-OT connections documented and brokered","100%"],["Vendor remote sessions recorded and approved","100%"],["Assets with known exploited vulnerabilities, compensated","100% mitigated"],["Zones and conduits per IEC 62443","per site plan"],["Time to restore production after an incident","tested yearly"]],
+ v:[["Claroty","https://claroty.com"],["Nozomi Networks","https://www.nozominetworks.com"],["Dragos","https://www.dragos.com"],["Armis","https://www.armis.com"],["Forescout","https://www.forescout.com"]],
+ d:["chal"]},
+{id:"thirdparty",name:"Third parties & supply chain",p:"critical",tags:["GRC","AppSec","CISO"],
+ owner:"Director of GRC (third-party risk) with AppSec for software supply chain",peers:"Procurement, CIO, business owners of each vendor, CFO for concentration risk",
+ map:["Vendor breaches become yours","Concentration on few providers","Software & SaaS supply chain"],
+ stat:"48% of breaches now involve a third party, up 60% (DBIR 2026).",
+ worry:["Vendors and MSPs with standing access to the network or data","Concentration on a handful of cloud, SaaS and security providers; one outage can stop the business","Fourth parties nobody has assessed","Contract terms: breach notification time, audit rights, exit plans (DORA register of information)","Suppliers reviewed for security but never screened for sanctions or ownership changes"],
+ wrong:["A supplier breach exposes your customers' data","A single provider failure halts operations across regions","A compromised software update installs a backdoor"],
+ sig:[["Critical vendors tiered and assessed in the last 12 months","100%"],["Vendors with standing network access","trend down"],["Days from vendor incident to our awareness","<2 days"],["Critical suppliers providing an SBOM","rising"],["Critical services relying on one provider with no tested exit","0 untested"],["Continuous rating drops on critical vendors, actioned","100%"]],
+ v:[["SecurityScorecard","https://securityscorecard.com"],["Bitsight","https://www.bitsight.com"],["Black Kite","https://blackkite.com"],["ReversingLabs","https://www.reversinglabs.com"],["Sonatype","https://www.sonatype.com"]],
+ d:["emb","reg"]},
+{id:"physical",name:"Physical, facilities & executives",p:"elevated",tags:["CISO"],
+ owner:"Chief Security Officer (physical) in most firms; CISO where security is converged",peers:"Facilities, executive protection, travel, HR",
+ map:["Data center & office access","Executive & travel exposure","Badge & camera systems as IoT"],
+ stat:"Executive digital footprints feed deepfake and pretexting attacks, so physical and cyber protection of leaders now overlap.",
+ worry:["Tailgating and badge cloning into offices and data centers","Executives' home addresses and personal data online","Badge, camera and building systems that are unpatched IoT on the network","Lost or stolen laptops and phones while traveling"],
+ wrong:["An intruder plants a device on the internal network","Doxxed executive targeted for coercion or impersonation","A building management system is the pivot into IT"],
+ sig:[["Tailgating and forced-door alarms, investigated","100%"],["Data-center access lists reviewed quarterly","100%"],["Executive personal data removal requests completed","tracked"],["Lost or stolen devices that were encrypted","100%"],["Physical security systems on supported firmware","100%"]],
+ v:[["Genetec","https://www.genetec.com"],["Verkada","https://www.verkada.com"],["Everbridge","https://www.everbridge.com"],["DeleteMe","https://joindeleteme.com"]],
+ d:["org"]},
+{id:"exposure",name:"Vulnerability & exposure management",p:"critical",tags:["SecOps","Arch"],
+ owner:"Director of SecOps (vulnerability management), with IT operations doing the patching",peers:"CIO infrastructure, application owners",
+ map:["Patch speed vs exploit speed","Unknown internet-facing assets","Attack paths to crown jewels"],
+ stat:"Mean time to exploit is now minus 7 days, meaning exploitation often comes before a patch (M-Trends 2026).",
+ worry:["Patching cycles measured in weeks while exploitation happens in days or before disclosure","Assets nobody knows about: shadow IT, acquisitions, test systems","Prioritizing by real exploitability rather than raw severity","Attack paths that chain small issues into a route to domain admin or crown jewels"],
+ wrong:["A known-exploited flaw sits open past its deadline and is used in the breach","A forgotten internet-facing server is the way in","Teams burn effort on low-risk findings while the dangerous path stays open"],
+ sig:[["KEV-listed vulnerabilities open past SLA","0"],["Mean time to remediate critical internet-facing flaws","<7 days"],["Asset inventory coverage (discovered vs CMDB)",">98%"],["Unknown external assets found by attack-surface scans","trend down"],["Attack paths to tier-0 assets","trend down"],["Findings prioritized by exploit likelihood (EPSS or KEV)","100%"]],
+ v:[["Tenable","https://www.tenable.com"],["Qualys","https://www.qualys.com"],["Rapid7","https://www.rapid7.com"],["XM Cyber","https://xmcyber.com"],["Censys","https://censys.com"],["Axonius","https://www.axonius.com"]],
+ d:["chal","emb"]},
+{id:"soc",name:"Detect & respond (SOC)",p:"critical",tags:["SecOps","CISO"],
+ owner:"Director of Security Operations",peers:"CIO operations, General Counsel and outside IR counsel, communications",
+ map:["Speed to detect & contain","Log coverage & retention","Analyst load & AI triage"],
+ stat:"Median dwell time rose to 14 days, and one espionage campaign stayed nearly 400 days, beyond typical 90-day log retention (M-Trends 2026).",
+ worry:["Containment time against a 29-minute average breakout","Log sources that cover crown jewels, identity and cloud control planes, kept long enough","Alert fatigue, analyst shortage and how far to trust AI triage","Encrypted traffic and unmanaged assets that the SOC cannot see"],
+ wrong:["Intrusion found by a third party or the attacker's ransom note","Investigation stalls because the logs aged out","An automated response action takes down a business service"],
+ sig:[["Mean time to detect / to contain high-severity incidents","hours, not days"],["Incidents first detected internally","rising from 52%"],["Crown-jewel and identity log sources onboarded","100%"],["Log retention for key sources","≥12 months"],["Detections mapped to MITRE ATT&CK techniques in use","coverage tracked"],["False-positive rate and alerts per analyst per shift","trend down"]],
+ v:[["Splunk","https://www.splunk.com"],["Google Security Operations","https://cloud.google.com/security/products/security-operations"],["Microsoft Sentinel","https://www.microsoft.com/en-us/security/business/siem-and-xdr/microsoft-sentinel"],["CrowdStrike Falcon","https://www.crowdstrike.com"],["Torq","https://torq.io"],["Dropzone AI","https://www.dropzone.ai"]],
+ d:["chal","vis"]},
+{id:"resilience",name:"Resilience & recovery",p:"critical",tags:["CISO","SecOps"],
+ owner:"CISO jointly with the CIO (business continuity and disaster recovery); Deputy CISO or BISO for business impact",peers:"COO, business unit heads, General Counsel, CFO",
+ map:["Ransomware & extortion","Immutable, tested backups","Recovery time for key services"],
+ stat:"Prior compromise was the top ransomware entry at 30% (up from 15%), and crews targeted backups, identity and hypervisors to block recovery (M-Trends 2026).",
+ worry:["Whether backups survive an attacker with admin rights","Rebuilding identity (AD or IdP) from a clean state","Real recovery time for the services that make money, not the targets on paper","Executive decision rules for extortion, including sanctions checks"],
+ wrong:["Backups encrypted or deleted along with production","Recovery takes weeks because nobody practiced restoring identity first","A ransom decision made under pressure with no playbook"],
+ sig:[["Crown-jewel systems with immutable or isolated backups","100%"],["Restore tests passed, and actual vs target recovery time","each quarter"],["Clean identity recovery rehearsed","yearly"],["Hypervisor and backup consoles behind MFA and separate admin accounts","100%"],["Executive crisis tabletop","yearly or more"]],
+ v:[["Rubrik","https://www.rubrik.com"],["Cohesity","https://www.cohesity.com"],["Veeam","https://www.veeam.com"],["Commvault","https://www.commvault.com"]],
+ d:["reg","chal"]}
+,{id:"fincrime",name:"Financial crime & sanctions",p:"high",tags:["FinCrime","CISO","GRC"],
+ owner:"Chief Compliance Officer, with the BSA/AML officer (US) or MLRO (UK, EU) and the sanctions officer; the CISO secures the systems and data they run on",peers:"General Counsel and trade compliance, head of fraud, CRO, procurement, incident response",
+ map:["Sanctions & 50% ownership","Screening feed integrity","Ransom payments & OFAC"],
+ stat:"In October 2026 Bank of America paid $1.2B to FinCEN for late suspicious activity reporting. Its 475 sanctions violations came from stale list feeds, vendor errors and an alert-suppression rule (Lewis Baach). OFAC and OFSI both apply strict liability.",
+ worry:["Dealing with a sanctioned party hidden behind ownership: OFAC adds blocked owners' stakes together, the UK does not but also tests control","Screening systems treated as ordinary apps: list feeds that go stale, rule and threshold changes and alert suppression with no change control","Ransom payments to sanctioned groups; OFAC presumes against licensing them, and ransomware brands and affiliates change names","Deepfake documents and synthetic identities at customer onboarding, the same problem as help-desk resets","Moving rules: FinCEN's April 2026 risk-based AML program proposal, EU AMLR from 10 July 2027 with AMLA direct supervision from 2028, the BIS Affiliates Rule suspended until 10 January 2027","Export controls on software, source code and cloud access, enforced through geoblocking and restricted-party screening"],
+ wrong:["A payment clears to a company owned by a designated person because the list vendor lacked ownership data (OFSI penalty, May 2026)","A vendor error leaves the sanctions list weeks out of date, as happened at Bank of America","A ransom goes to an affiliate of a sanctioned group, turning a cyber incident into a sanctions violation","Suspicious activity reports are filed late or never, the failure regulators punish hardest (TD Bank, about $3.1B in 2024)"],
+ sig:[["Time from list publication to live in screening engines","same day"],["Screening rule or threshold changes through change control and testing","100%"],["Screening alerts past review SLA; false-positive rate","0 overdue; trend down"],["Customers and suppliers rescreened after list or ownership changes","100%"],["SARs filed within the 30-day deadline","100%"],["Ransomware playbook names a sanctions-check owner, and is tested","yearly"],["Cyber indicators (IPs, wallet addresses) included in cyber-related SARs","tracked"]],
+ v:[["LexisNexis Risk Solutions (Bridger Insight XG)","https://lexisnexisrisk.com/en/business-services/products/bridger-insight-xg"],["LSEG World-Check","https://www.lseg.com/en/risk-intelligence/screening-solutions/world-check-kyc-screening"],["Dow Jones Risk & Compliance","https://www.dowjones.com/professional/risk/"],["Moody's Grid","https://www.moodys.com/web/en/us/kyc/solutions/sanctions.html"],["Kharon (ownership)","https://www.kharon.com/"],["NICE Actimize","https://www.niceactimize.com/"],["Chainalysis","https://www.chainalysis.com/"],["Descartes Visual Compliance","https://www.descartes.com/solutions/customs-and-regulatory-compliance/denied-party-screening"]],
+ d:["book","reg"]}
+];
+
+// Map layout: five layers
+const L={
+ gov:[16,30,1168,72], people:[16,128,372,100], identity:[400,128,472,100], secrets:[884,128,300,100],
+ endpoints:[16,254,156,150], network:[184,254,156,150], cloud:[352,254,156,150], apps:[520,254,156,150], data:[688,254,156,150], ai:[856,254,156,150], ot:[1024,254,156,150],
+ thirdparty:[16,430,380,96], fincrime:[408,430,384,96], physical:[804,430,380,96],
+ exposure:[16,552,380,0], soc:[408,552,384,0], resilience:[804,552,380,0]
+};
+const layers=[[22,"1 · GOVERN"],[120,"2 · PEOPLE & IDENTITY: THE CONTROL PLANE"],[246,"3 · TECHNOLOGY ESTATE"],[422,"4 · ECOSYSTEM: SUPPLIERS, COUNTERPARTIES, SITES"],[544,"5 · OPERATE: FIND, CONTAIN, RECOVER"]];
+const NS="http://www.w3.org/2000/svg";
+const col={critical:"var(--crit)",high:"var(--high)",elevated:"var(--elev)"};
+function el(n,a,txt){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;}
+function drawMap(){
+ const svg=document.getElementById("map");
+ svg.setAttribute("viewBox","0 0 1200 656");
+ layers.forEach(([y,t])=>svg.appendChild(el("text",{x:16,y:y+0,class:"lyr"},t)));
+ // adjust layer label y offsets so they sit above rows
+ A.forEach((a,idx)=>{
+  let [x,y,w,h]=L[a.id]; if(!h)h=96; y+= (a.id==="gov"?0:0);
+  const g=el("g",{class:"blk",tabindex:"0",role:"link","data-id":a.id,"aria-label":a.name+", "+a.p+" pressure"});
+  g.appendChild(el("rect",{class:"box",x,y,width:w,height:h,rx:6,fill:"var(--bg)",stroke:"var(--line)"}));
+  g.appendChild(el("rect",{x,y,width:5,height:h,rx:2,fill:col[a.p]}));
+  g.appendChild(el("text",{x:x+w-10,y:y+18,class:"n","text-anchor":"end"},String(idx+1).padStart(2,"0")));
+  const narrow=w<200;
+  if(narrow){
+   // wrap title to two lines if needed
+   const words=a.name.split(" ");let l1="",l2="";
+   words.forEach(wd=>{if((l1+" "+wd).trim().length<=15&&!l2)l1=(l1+" "+wd).trim();else l2=(l2+" "+wd).trim();});
+   g.appendChild(el("text",{x:x+14,y:y+22,class:"t"},l1));
+   let yy=y+22; if(l2){yy+=16;g.appendChild(el("text",{x:x+14,y:yy,class:"t"},l2));}
+   yy+=8;
+   a.map.forEach(m=>{
+     // wrap item at ~22 chars
+     const ws=m.split(" ");let line="";const lines=[];
+     ws.forEach(wd=>{if((line+" "+wd).trim().length<=21)line=(line+" "+wd).trim();else{lines.push(line);line=wd;}});lines.push(line);
+     lines.forEach((ln,i)=>{yy+= i===0?17:14; g.appendChild(el("text",{x:x+14,y:yy,class:"i"},(i===0?"· ":"  ")+ln));});
+   });
+  }else if(w>=560){
+   g.appendChild(el("text",{x:x+16,y:y+26,class:"t"},a.name));
+   const cw=(w-32)/a.map.length;
+   a.map.forEach((m,i)=>g.appendChild(el("text",{x:x+16+i*cw,y:y+52,class:"i"},"· "+m)));
+  }else{
+   g.appendChild(el("text",{x:x+16,y:y+26,class:"t"},a.name));
+   a.map.forEach((m,i)=>g.appendChild(el("text",{x:x+16,y:y+50+i*17,class:"i"},"· "+m)));
+  }
+  const go=()=>{const c=document.getElementById("c-"+a.id);if(c){c.scrollIntoView({block:"start"});c.classList.add("flash");setTimeout(()=>c.classList.remove("flash"),1600);}};
+  g.addEventListener("click",go);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+  svg.appendChild(g);
+ });
+}
+function drawChain(){
+ const svg=document.getElementById("chain");
+ const defs=el("defs",{});const mk=el("marker",{id:"ah",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+ mk.appendChild(el("path",{d:"M0,0 L10,5 L0,10 z",fill:"currentColor"}));defs.appendChild(mk);svg.appendChild(defs);
+ svg.style.color="var(--muted)";
+ const steps=[
+  ["Entry","Edge exploit (32%)","or vishing (11%)","Network & edge · People","crit"],
+  ["Hand-off","Access sold or passed","to a second crew","Identity","crit"],
+  ["Take identity","MFA reset, token theft,","admin escalation","Identity · Secrets","crit"],
+  ["Spread","Lateral to servers,","cloud and hypervisors","Endpoints · Cloud","crit"],
+  ["Act on objective","Steal data, encrypt,","destroy backups","Data · Resilience","crit"],
+  ["Disclose","Materiality call, 8-K,","NIS2 24 h warning","Governance","high"]
+ ];
+ const times=["22 s","min","29 min","hours","4 days"];
+ const bw=160,gap=44,x0=10,y=40,h=112;
+ steps.forEach((s,i)=>{
+  const x=x0+i*(bw+gap);
+  svg.appendChild(el("rect",{x,y,width:bw,height:h,rx:6,fill:"var(--bg)",stroke:"var(--line)"}));
+  svg.appendChild(el("rect",{x,y,width:bw,height:4,fill:s[4]==="crit"?"var(--crit)":"var(--high)"}));
+  svg.appendChild(el("text",{x:x+12,y:y+28,class:"t"},(i+1)+". "+s[0]));
+  svg.appendChild(el("text",{x:x+12,y:y+50,class:"i"},s[1]));
+  svg.appendChild(el("text",{x:x+12,y:y+66,class:"i"},s[2]));
+  svg.appendChild(el("text",{x:x+12,y:y+96,class:"n"},s[3]));
+  if(i<steps.length-1){
+   const ax=x+bw+3, bx=x+bw+gap-3, ay=y+h/2;
+   svg.appendChild(el("line",{x1:ax,y1:ay,x2:bx,y2:ay,stroke:"currentColor","stroke-width":1.6,"marker-end":"url(#ah)"}));
+   svg.appendChild(el("text",{x:(ax+bx)/2,y:ay-10,class:"n","text-anchor":"middle"},times[i]));
+  }
+ });
+ svg.appendChild(el("text",{x:12,y:22,class:"lyr"},"FROM FIRST TOUCH TO BOARDROOM"));
+ svg.appendChild(el("text",{x:12,y:186,class:"i"},"Clock between steps: hand-off 22 s median (M-Trends 2026); average breakout 29 min, fastest 27 s (CrowdStrike 2026); SEC 8-K due 4 business days after the materiality determination."));
+}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function drawCards(){
+ const box=document.getElementById("cards");
+ box.innerHTML=A.map((a,i)=>`
+ <article class="card ${a.p}" id="c-${a.id}" data-tags="${a.tags.join(" ")}">
+  <div class="chead"><h3><span class="num">${String(i+1).padStart(2,"0")}</span>${esc(a.name)}</h3><span class="pill ${a.p}">${a.p}</span></div>
+  <p class="owner"><strong>Owner:</strong> ${esc(a.owner)}<br><strong>Works with:</strong> ${esc(a.peers)}</p>
+  <div class="keystat">${esc(a.stat)}</div>
+  <h4>What I worry about</h4><ul>${a.worry.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+  <h4>What can go wrong</h4><ul>${a.wrong.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+  <h4>Signals and metrics I watch</h4><table class="sig"><tbody>${a.sig.map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td></tr>`).join("")}</tbody></table>
+  <h4>Representative tools</h4><div class="vend">${a.v.map(v=>`<a href="${v[1]}">${esc(v[0])}</a>`).join(" · ")}</div>
+  <div class="deeper">Go deeper: ${a.d.map(k=>`<a href="${DOCS[k][1]}">${DOCS[k][0]}</a>`).join(" · ")}</div>
+ </article>`).join("");
+}
+const KRI=[
+ ["Top cyber risks as expected annual loss ($)","How much could we lose, and is it shrinking?","within appetite","Governance"],
+ ["Phishing-resistant MFA coverage (all users, admins)","Can a stolen password or a phone call still get someone in?",">95%, admins 100%","Identity"],
+ ["Help-desk resets without strong ID proofing","Could a caller talk their way into an account?","0","People"],
+ ["KEV vulnerabilities past SLA on internet-facing assets","Are we leaving known doors open?","0","Exposure"],
+ ["EDR and log coverage of the asset inventory","Are there places we cannot see?",">99%","Endpoints · SOC"],
+ ["Mean time to detect and contain high-severity incidents","Would we catch an attacker before they spread?","hours","SOC"],
+ ["Crown-jewel recovery: tested vs target recovery time","If ransomware hit tomorrow, how long would we be down?","met in last test","Resilience"],
+ ["Critical third parties assessed, with tested exit plans","Which supplier failure could stop us?","100%","Third parties"],
+ ["Sensitive data stores classified and not overexposed","Do we know where our regulated data is?",">95% classified","Data"],
+ ["AI agents and apps inventoried with owners and scoped access","Is AI acting in our name without control?","100%","AI & agents"],
+ ["Risk exceptions past expiry; repeat audit findings","Are known gaps being fixed or just renewed?","0","Governance"],
+ ["Sanctions lists live in screening the same day; alerts past SLA","Could we pay or serve a sanctioned party without knowing?","same day; 0 overdue","Financial crime"],
+ ["Security spend and headcount vs peer benchmark","Are we investing in line with our risk?","within peer band","Governance"]
+];
+function drawKRI(){document.getElementById("kri").innerHTML=KRI.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="t">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("");}
+function filters(){
+ document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b?"true":"false"));
+  const f=b.dataset.f;
+  A.forEach(a=>{
+   const on=f==="all"||a.tags.includes(f);
+   document.getElementById("c-"+a.id).classList.toggle("hidden",!on);
+   const g=document.querySelector(`#map .blk[data-id="${a.id}"]`); if(g)g.classList.toggle("dim",!on);
+  });
+ }));
+}
+const PR={1:"high",2:"critical",3:"critical",4:"high",5:"high",6:"critical",7:"high",8:"high",9:"critical",10:"critical",11:"high",12:"critical",13:"elevated",14:"critical",15:"critical",16:"critical",17:"high"};
+function drawInfra(){
+ const svg=document.getElementById("infra");svg.style.color="var(--muted)";
+ const defs=el("defs",{});const mk=el("marker",{id:"ah2",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+ mk.appendChild(el("path",{d:"M0,0 L10,5 L0,10 z",fill:"currentColor"}));defs.appendChild(mk);svg.appendChild(defs);
+ const badges=(xr,yc,list)=>{list.slice().reverse().forEach((n,i)=>{const cx=xr-12-i*23;
+   svg.appendChild(el("circle",{cx,cy:yc,r:10,fill:col[PR[n]]}));
+   const t=el("text",{x:cx,y:yc+3.5,"text-anchor":"middle",style:"font:600 10px var(--mono);fill:var(--surface)"},String(n).padStart(2,"0"));svg.appendChild(t);});};
+ const comp=(x,y,w,h,label,sub,b)=>{svg.appendChild(el("rect",{x,y,width:w,height:h,rx:5,fill:"var(--bg)",stroke:"var(--line)"}));
+   if(sub){svg.appendChild(el("text",{x:x+12,y:y+24,class:"t"},label));svg.appendChild(el("text",{x:x+12,y:y+43,class:"i"},sub));badges(x+w,y+19,b);}
+   else{svg.appendChild(el("text",{x:x+10,y:y+h/2+4.5,style:"font:600 12.5px var(--body);fill:var(--ink)"},label));badges(x+w,y+h/2,b);}};
+ const zone=(x,y,w,h,title)=>{svg.appendChild(el("rect",{x,y,width:w,height:h,rx:8,fill:"none",stroke:"var(--line)","stroke-width":1.5,"stroke-dasharray":"5 4"}));
+   svg.appendChild(el("text",{x:x+12,y:y+20,class:"lyr"},title));};
+ const arrow=(x1,y1,x2,y2,label,lx,ly,dash)=>{svg.appendChild(el("line",{x1,y1,x2,y2,stroke:"currentColor","stroke-width":1.4,"marker-end":"url(#ah2)",...(dash?{"stroke-dasharray":"2 3"}:{})}));
+   if(label)svg.appendChild(el("text",{x:lx,y:ly,class:"n","text-anchor":"middle"},label));};
+ // outside
+ svg.appendChild(el("text",{x:16,y:36,class:"lyr"},"OUTSIDE THE ENTERPRISE"));
+ [["Internet & attackers","scanning, phishing, vishing",[2,6]],["Customers & partners","web, mobile apps, APIs",[8,17]],["Remote staff & BYOD","laptops, phones, home Wi-Fi",[2,5]],["Vendors, MSPs, contractors","remote support access",[12,17]],["Software suppliers","open source, updates, SaaS",[12]]]
+  .forEach((c,i)=>comp(16+i*236,46,224,62,c[0],c[1],c[2]));
+ // edge
+ svg.appendChild(el("text",{x:16,y:150,class:"lyr"},"EDGE: WHERE OUTSIDE MEETS INSIDE"));
+ [["Email & web security, SSE",[2,6]],["WAF, API gateway, CDN",[6,8]],["Firewalls, VPN, ZTNA",[6,14]],["DNS & public certificates",[4]]]
+  .forEach((c,i)=>comp(16+i*292,158,280,48,c[0],null,c[1]));
+ arrow(128,108,150,156,"phish, exploits",104,136);
+ arrow(364,108,440,156,"requests",380,136);
+ arrow(600,108,720,156,"remote access",620,136);
+ arrow(836,108,772,156,"support sessions",858,136);
+ // identity plane
+ svg.appendChild(el("rect",{x:16,y:240,width:1168,height:76,rx:8,fill:"var(--accent-soft)",stroke:"var(--accent)","stroke-width":1.2}));
+ svg.appendChild(el("text",{x:28,y:258,class:"lyr"},"IDENTITY PLANE: EVERY USER, SERVICE AND AI AGENT AUTHENTICATES HERE"));
+ [["IdP, SSO & MFA",[3]],["Active Directory",[3]],["Privileged access (PAM)",[3]],["Secrets vault & PKI",[4]],["Machine & agent identities",[3,10]]]
+  .forEach((c,i)=>comp(28+i*229,268,220,36,c[0],null,c[1]));
+ [156,448,740,1032].forEach((x,i)=>arrow(x,206,x,238,i===0?"logins verified":"",x+52,226));
+ // estates
+ const Z=[[16,280,"CORPORATE OFFICES",[["Laptops & desktops",[5]],["Mobile devices",[5]],["Printers, cameras, badges",[11,13]],["IT help desk",[2]],["Office LAN & Wi-Fi",[6]]]],
+  [308,280,"ON-PREM DATA CENTER",[["Hypervisors & vCenter",[5,16]],["Servers & databases",[9,14]],["Domain controllers",[3]],["File shares",[9]],["Payments & legacy apps",[14,17]]]],
+  [600,320,"PUBLIC CLOUD & SAAS",[["IaaS: AWS, Azure, GCP",[7]],["Kubernetes & containers",[7,8]],["Data lakes & object storage",[9]],["SaaS: M365, Salesforce, Workday",[7,9]],["AI services, agents & MCP",[10]]]],
+  [932,252,"OT, PLANTS & MEDICAL",[["IT/OT DMZ",[6,11]],["Historians & HMIs",[11]],["PLCs & controllers",[11]],["Vendor remote access",[11,12]],["Building & medical IoT",[11,13]]]]];
+ Z.forEach(([x,w,t,items])=>{zone(x,346,w,276,t);items.forEach((c,i)=>comp(x+12,378+i*46,w-24,38,c[0],null,c[1]));});
+ [156,448,760,1058].forEach((x,i)=>arrow(x,316,x,344,i===0?"access decisions":"",x+56,334));
+ // build & backup
+ zone(16,642,584,92,"BUILD & SHIP SOFTWARE");
+ [["Source repos",[4,8]],["CI/CD pipelines",[8,12]],["Artifact registry",[12]]].forEach((c,i)=>comp(28+i*192,676,168,40,c[0],null,c[1]));
+ arrow(196,696,218,696);arrow(388,696,410,696);
+ arrow(560,676,640,624,"deploys",584,640);
+ zone(612,642,572,92,"BACKUP & RECOVERY");
+ [["Backup servers",[16]],["Immutable vault",[16]],["DR site & clean room",[3,16]]].forEach((c,i)=>comp(624+i*186,676,174,40,c[0],null,c[1]));
+ // soc
+ svg.appendChild(el("rect",{x:16,y:756,width:1168,height:80,rx:8,fill:"none",stroke:"var(--ink)","stroke-width":1.2}));
+ svg.appendChild(el("text",{x:28,y:774,class:"lyr"},"SECURITY OPERATIONS & GOVERNANCE: WATCHES EVERY LAYER ABOVE"));
+ [["SIEM & SOC analysts",[15]],["EDR / XDR console",[5,15]],["Vulnerability & attack-surface scans",[14]],["GRC, risk register, audit",[1]]]
+  .forEach((c,i)=>comp(28+i*289,786,278,38,c[0],null,c[1]));
+ [300,606,900].forEach((x,i)=>arrow(x,736,x,754,i===0?"logs":"",x+20,748,true));
+ // ransomware path
+ const P=[[742,182],[371,286],[490,397],[752,696]];
+ svg.appendChild(el("path",{d:`M${P[0][0]},${P[0][1]} C 620,210 470,250 ${P[1][0]},${P[1][1]} S 380,370 ${P[2][0]},${P[2][1]} S 640,600 ${P[3][0]},${P[3][1]}`,fill:"none",stroke:"var(--crit)","stroke-width":2.5,"stroke-dasharray":"7 5"}));
+ const lab=[["exploit VPN",16,-14],["take AD admin",-14,24],["encrypt VMs",14,-14],["wipe backups",14,-14]];
+ P.forEach((p,i)=>{svg.appendChild(el("circle",{cx:p[0],cy:p[1],r:9,fill:"var(--crit)",stroke:"var(--surface)","stroke-width":2}));
+  svg.appendChild(el("text",{x:p[0],y:p[1]+3.5,"text-anchor":"middle",style:"font:700 10px var(--mono);fill:var(--surface)"},String(i+1)));
+  svg.appendChild(el("text",{x:p[0]+lab[i][1],y:p[1]+lab[i][2],"text-anchor":lab[i][1]<0?"end":"start",style:"font:700 11.5px var(--body);fill:var(--crit);paint-order:stroke;stroke:var(--surface);stroke-width:4px"},lab[i][0]));});
+}
+drawMap();drawInfra();drawChain();drawCards();drawKRI();filters();
+</script>
+</body>
+</html>
