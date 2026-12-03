@@ -1,0 +1,94 @@
+/* Website layer on top of the book's own styles: top bar, contents rail, back button,
+   glossary pop-ups, search, previous/next. Works on the book pages and on the risk map page. */
+:root{--vp-bar:48px;--vp-bg:light-dark(#ffffff,#0d1416);--vp-ink:light-dark(#14161a,#e6ebec);--vp-mute:light-dark(#5a6068,#9aa6a9);
+  --vp-teal:light-dark(#0b5d63,#5cc3c9);--vp-tealbg:light-dark(#e8f2f2,#12282b);--vp-rule:light-dark(#d9dcdf,#2a3436);--vp-card:light-dark(#f6f7f7,#121c1e);
+  color-scheme:light dark}
+html{scroll-padding-top:calc(var(--vp-bar) + 16px)}
+.vp-top{position:sticky;top:0;z-index:30;height:var(--vp-bar);display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:var(--vp-bg);border-bottom:1px solid var(--vp-rule);font:500 14px/1.2 Inter,system-ui,sans-serif;color:var(--vp-ink)}
+.vp-top a{color:var(--vp-ink);text-decoration:none}
+.vp-top a:hover{color:var(--vp-teal)}
+.vp-crumbs{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--vp-mute)}
+.vp-crumbs a{font-family:"Libre Caslon Text",Georgia,serif;font-weight:700;color:var(--vp-ink)}
+.vp-crumbs [aria-current]{color:var(--vp-ink)}
+.vp-menu,.vp-btn{font:600 13px Inter,system-ui,sans-serif;border:1px solid var(--vp-rule);background:var(--vp-bg);color:var(--vp-ink);
+  border-radius:6px;padding:6px 10px;cursor:pointer;white-space:nowrap;flex:none}
+.vp-btn:hover,.vp-menu:hover{border-color:var(--vp-teal);color:var(--vp-teal)}
+.vp-menu{display:none}
+.vp-search{position:relative;flex:0 1 240px}
+.vp-search input{width:100%;font:14px Inter,system-ui,sans-serif;padding:6px 10px;border:1px solid var(--vp-rule);border-radius:6px;background:var(--vp-card);color:var(--vp-ink)}
+.vp-search input:focus{outline:2px solid var(--vp-teal);outline-offset:0;border-color:transparent}
+.vp-results{position:absolute;right:0;top:calc(100% + 6px);width:min(420px,92vw);max-height:60vh;overflow:auto;background:var(--vp-bg);
+  border:1px solid var(--vp-rule);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px}
+.vp-results a{display:block;padding:7px 10px;border-radius:5px;line-height:1.3}
+.vp-results a small{display:block;color:var(--vp-mute);font-size:12px;font-weight:400}
+.vp-results a[aria-selected=true],.vp-results a:hover{background:var(--vp-tealbg)}
+.vp-results .none{padding:8px 10px;color:var(--vp-mute)}
+/* the rail sits under the bar */
+.rail{top:var(--vp-bar)!important;height:calc(100vh - var(--vp-bar))!important}
+.rail b a{color:inherit;text-decoration:none}
+.rail a.sub{font-size:13px;padding:3px 0 3px 14px}
+.rail a.cur{color:var(--vp-teal);font-weight:600}
+.sheet{padding-top:36px}
+main .cover{margin-top:0}
+/* previous / next */
+.vp-pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:56px 0 0;padding-top:20px;border-top:1px solid var(--vp-rule)}
+.vp-pn a{display:block;border:1px solid var(--vp-rule);border-radius:8px;padding:12px 14px;text-decoration:none;color:var(--vp-ink);font:600 15px/1.3 Inter,system-ui,sans-serif}
+.vp-pn a:hover{border-color:var(--vp-teal)}
+.vp-pn small{display:block;color:var(--vp-mute);font-weight:500;font-size:12.5px;margin-bottom:3px}
+.vp-pn .next{text-align:right;grid-column:2}
+/* back button */
+.vp-back{position:fixed;left:16px;bottom:16px;z-index:40;display:flex;align-items:stretch;box-shadow:0 6px 20px rgba(0,0,0,.22);border-radius:999px;overflow:hidden;max-width:calc(100vw - 32px)}
+.vp-back[hidden]{display:none}
+.vp-back button{font:600 14px Inter,system-ui,sans-serif;border:0;background:var(--vp-teal);color:light-dark(#fff,#0d1416);padding:10px 16px;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp-back .vp-x{padding:10px 12px;border-left:1px solid rgba(255,255,255,.35);font-size:16px;line-height:1}
+.vp-back button:focus-visible{outline:3px solid var(--vp-ink);outline-offset:-3px}
+/* glossary pop-up */
+.vp-pop{position:absolute;z-index:50;max-width:340px;background:var(--vp-bg);color:var(--vp-ink);border:1px solid var(--vp-rule);border-radius:8px;
+  box-shadow:0 10px 30px rgba(0,0,0,.2);padding:10px 14px;font:14px/1.45 Inter,system-ui,sans-serif}
+.vp-pop b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-size:16px;margin-bottom:3px}
+.vp-pop a{display:inline-block;margin-top:6px;font-weight:600;color:var(--vp-teal)}
+a.vp-g{text-decoration-style:dotted}
+/* arriving at a target */
+.vp-flash{animation:vpflash 1.8s ease-out}
+@keyframes vpflash{0%,40%{background:var(--vp-tealbg);box-shadow:0 0 0 6px var(--vp-tealbg)}100%{background:transparent;box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion:reduce){.vp-flash{animation:none;outline:2px solid var(--vp-teal)}}
+/* start page */
+.vp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 8px}
+.vp-card{display:block;border:1px solid var(--vp-rule);border-radius:10px;padding:16px;text-decoration:none;color:var(--vp-ink);background:var(--vp-card)}
+.vp-card:hover{border-color:var(--vp-teal)}
+.vp-card b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-size:19px;color:var(--vp-teal);margin-bottom:4px}
+.vp-card span{font-size:14.5px;color:var(--vp-mute)}
+.vp-banner{border:1px solid var(--vp-teal);background:var(--vp-tealbg);border-radius:8px;padding:12px 16px;margin:18px 0;font-size:15px}
+.vp-open{border-top:0;padding-top:2px;margin-top:4px}
+.mapimg{cursor:zoom-in}
+/* risk map page: keep its own look, add the rail */
+.vp-mappage .wrap.vp-mapwrap{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:none;margin:0;padding:0}
+.vp-mappage .rail{position:sticky;align-self:start;overflow:auto;padding:28px 20px 28px 24px;border-right:1px solid var(--vp-rule);font:14px Inter,system-ui,sans-serif;background:var(--vp-bg)}
+.vp-mappage .rail b{display:block;font-family:"Libre Caslon Text",serif;font-weight:700;font-size:17px;line-height:1.25;margin-bottom:14px}
+.vp-mappage .rail a{display:block;color:var(--vp-ink);text-decoration:none;padding:5px 0;line-height:1.3}
+.vp-mappage .rail a:hover{color:var(--vp-teal)}
+.vp-mappage .rail .pt{color:var(--vp-mute);font-size:13px;margin-top:14px}
+.vp-mappage .vp-inner{max-width:1240px;margin:0 auto}
+.vp-mappage .vp-pn{max-width:1240px;margin:24px auto 64px;padding:20px max(16px,3vw) 0}
+.vp-mappage .card{scroll-margin-top:calc(var(--vp-bar) + 16px)}
+/* narrow screens and small embeds: rail becomes a drawer */
+@media (max-width:900px){
+  .vp-menu{display:inline-block}
+  .vp-menu span{display:none}
+  .wrap,.vp-mappage .wrap.vp-mapwrap{display:block}
+  .rail,.vp-mappage .rail{display:none!important;position:fixed!important;left:0;top:var(--vp-bar)!important;width:min(320px,86vw);height:calc(100vh - var(--vp-bar))!important;max-height:none;
+    z-index:35;background:var(--vp-bg);border-right:1px solid var(--vp-rule);box-shadow:8px 0 30px rgba(0,0,0,.2);flex-direction:column;padding:18px 18px 40px}
+  body.vp-railopen .rail{display:block!important;overflow:auto}
+  .rail .pt,.rail .sub{display:block!important}
+  .vp-crumbs a{display:none}
+  .vp-crumbs a+span[aria-hidden]{display:none}
+}
+@media (max-width:600px){
+  .vp-search{flex:1 1 auto}
+  .vp-crumbs{display:none}
+  .vp-btn[href="map.html"]{display:none}
+  .vp-pn{grid-template-columns:1fr}.vp-pn .next{grid-column:1}
+}
+@media print{.vp-top,.vp-back,.vp-pn,.vp-pop{display:none!important}}
