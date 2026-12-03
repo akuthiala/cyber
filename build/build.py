@@ -16,6 +16,8 @@ OUT = os.path.join(ROOT, "docs")
 ASSETS = os.path.join(ROOT, "build", "assets")
 PDF = "the-vanishing-perimeter.pdf"
 BOOK = "The Vanishing Perimeter"
+# printed length of the PDF, counted from its page objects (stdlib only)
+PDF_PAGES = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", open(os.path.join(SRC, PDF), "rb").read()))
 
 book = open(os.path.join(SRC, "book.html"), encoding="utf-8").read()
 rmap = open(os.path.join(SRC, "risk-map.html"), encoding="utf-8").read()
@@ -23,7 +25,7 @@ rmap = open(os.path.join(SRC, "risk-map.html"), encoding="utf-8").read()
 # ---------------------------------------------------------------- pages
 # (section ids that go on the page, file, rail label, short label, part)
 PAGES = [
-    (["title", "about", "contents"], "index.html", "Start here", "Start", None),
+    (["title", "about", "data-note", "contents"], "index.html", "Start here", "Start", None),
     (["primer"], "primer.html", "Primer: security in fifteen minutes", "Primer", None),
     (["ch1"], "ch1.html", "1 · How security is organized", "Chapter 1", "Part I · Foundations"),
     (["ch2"], "ch2.html", "2 · The people: eleven roles", "Chapter 2", "Part I · Foundations"),
@@ -40,6 +42,7 @@ PAGES = [
     (["acronyms"], "acronyms.html", "Acronyms", "Acronyms", "Back matter"),
     (["sources"], "sources.html", "Sources by chapter", "Sources", "Back matter"),
     (["next"], "next.html", "Where to go next", "Where to go next", "Back matter"),
+    (["changelog"], "revisions.html", "Change log", "Change log", "Back matter"),
 ]
 
 # ---------------------------------------------------------------- split the book
@@ -125,7 +128,7 @@ def rail(cur_fn, cur_body):
             mc = ' class="cur" aria-current="page"' if cur_fn == "map.html" else ""
             out.append(f'<a href="map.html"{mc}>Interactive risk watch map</a>')
     out.append('<div class="pt">Download</div>')
-    out.append(f'<a href="{PDF}" target="_blank" rel="noopener">The book as a PDF (239 pages)</a>')
+    out.append(f'<a href="{PDF}" target="_blank" rel="noopener">The book as a PDF ({PDF_PAGES} pages)</a>')
     return '<nav class="rail" id="vp-rail" aria-label="Contents">' + "".join(out) + "</nav>"
 
 
@@ -161,7 +164,7 @@ START = f'''<section class="sheet vp-start" id="start"><h1>Read it your way</h1>
 <a class="vp-card" href="primer.html"><b>Read the book</b><span>Start with the fifteen-minute primer, then eleven chapters in three parts.</span></a>
 <a class="vp-card" href="map.html"><b>Explore the risk map</b><span>Seventeen risk areas in five layers: owners, worries, metrics and tools. Click any block.</span></a>
 <a class="vp-card" href="glossary.html"><b>Look up a term</b><span>Plain-English definitions, each linked to the chapters where it matters.</span></a>
-<a class="vp-card" href="{PDF}" target="_blank" rel="noopener"><b>Download the PDF</b><span>The whole book, 239 pages with 52 figures, to read offline or print.</span></a>
+<a class="vp-card" href="{PDF}" target="_blank" rel="noopener"><b>Download the PDF</b><span>The whole book, {PDF_PAGES} pages with 52 figures, to read offline or print.</span></a>
 </div></section>'''
 
 pages_meta = []
