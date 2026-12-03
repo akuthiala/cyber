@@ -2,10 +2,22 @@
    Everything stays inside the page's own frame, so it works when embedded in Google Sites. */
 (function () {
   "use strict";
-  var KEY = "vp-back", RKEY = "vp-restore", mem = [], canStore = true;
+  /* The back trail is kept in sessionStorage and mirrored in window.name, which survives
+     page changes inside an embedded frame even where a browser blocks storage there. */
+  var KEY = "vp-back", RKEY = "vp-restore", canStore = true;
   try { sessionStorage.setItem("vp-t", "1"); sessionStorage.removeItem("vp-t"); } catch (e) { canStore = false; }
-  function load() { if (!canStore) return mem; try { return JSON.parse(sessionStorage.getItem(KEY) || "[]"); } catch (e) { return mem; } }
-  function save(s) { mem = s; if (canStore) try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  function nameState() { try { return window.name.indexOf("vp:") === 0 ? JSON.parse(window.name.slice(3)) : {}; } catch (e) { return {}; } }
+  function get(k) {
+    if (canStore) try { var v = sessionStorage.getItem(k); if (v !== null) return JSON.parse(v); } catch (e) {}
+    var n = nameState(); return k in n ? n[k] : null;
+  }
+  function put(k, v) {
+    if (canStore) try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    if (canStore && window.name !== "" && window.name.indexOf("vp:") !== 0) return; // leave a frame name set by the host page alone
+    try { var n = nameState(); if (v === null) delete n[k]; else n[k] = v; window.name = "vp:" + JSON.stringify(n); } catch (e) {}
+  }
+  function load() { var s = get(KEY); return Array.isArray(s) ? s : []; }
+  function save(s) { put(KEY, s); }
   var page = document.body.getAttribute("data-page") || "index.html";
   var short = document.body.getAttribute("data-short") || document.title;
   var bar = function () { var t = document.querySelector(".vp-top"); return t ? t.offsetHeight : 0; };
@@ -51,7 +63,7 @@
       if (!e) return render();
       if (e.u === page) { jump(e.y); history.replaceState(null, "", location.pathname + location.search); render(); }
       else {
-        if (canStore) try { sessionStorage.setItem(RKEY, JSON.stringify(e)); } catch (x) {}
+        put(RKEY, e);
         location.href = e.u;
       }
     });
@@ -67,7 +79,7 @@
   function jump(y) { window.scrollTo({ top: y, left: 0, behavior: "instant" }); }
   function arrive() {
     var r = null;
-    if (canStore) try { r = JSON.parse(sessionStorage.getItem(RKEY) || "null"); sessionStorage.removeItem(RKEY); } catch (e) {}
+    r = get(RKEY); put(RKEY, null);
     if (r && r.u === page) { jump(r.y); requestAnimationFrame(function () { jump(r.y); }); return; }
     var t = target();
     if (t) {
@@ -81,7 +93,7 @@
   if (document.readyState === "complete") arrive(); else window.addEventListener("load", arrive);
   render();
 
-  /* ---------- remember the spot before any jump from the text ---------- */
+  /* ---------- remember the spot before any jump: text, contents, top bar, previous/next ---------- */
   document.addEventListener("click", function (ev) {
     var a = ev.target.closest && ev.target.closest("a[href]");
     if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
@@ -89,8 +101,7 @@
     if (a.classList.contains("vp-g") && touch && popFor !== a) return; // first tap only opens the pop-up
     var href = a.getAttribute("href");
     if (!href || /^(https?:|mailto:)/.test(href)) return;
-    if (a.closest(".vp-pn, .vp-top, .vp-back")) return;
-    if (a.closest(".rail") && !a.classList.contains("sub")) return; // moving through the contents is not a detour
+    if (a.closest(".vp-back")) return;
     mark();
     closeRail();
   }, true);

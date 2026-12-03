@@ -91,4 +91,7 @@ a.vp-g{text-decoration-style:dotted}
   .vp-btn[href="map.html"]{display:none}
   .vp-pn{grid-template-columns:1fr}.vp-pn .next{grid-column:1}
 }
+.vp-foot{margin:28px 0 0;padding-top:14px;border-top:1px solid var(--vp-rule);font:13px/1.5 Inter,system-ui,sans-serif;color:var(--vp-mute)}
+.vp-mappage .vp-foot{max-width:1240px;margin:0 auto 64px;padding:14px max(16px,3vw) 0}
+.vp-byline{font-weight:600;color:var(--vp-teal)}
 @media print{.vp-top,.vp-back,.vp-pn,.vp-pop{display:none!important}}
