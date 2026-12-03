@@ -185,3 +185,6 @@ table.tools td{padding:5px 0;border-bottom:1px dashed var(--rule)}table.tools td
 .tp-ed{font-size:14px;color:var(--mute);border-top:1px solid var(--rule);padding-top:12px}
 @media print{.titlepage{padding-top:2.2in}.tp-main{font-size:44pt}.tp-sub{font-size:19pt}.tp-sub2{font-size:16pt}}
 @media screen{.toc .pg{display:none}.toc li a{grid-template-columns:2.2em minmax(0,1fr)}.rail a.cur{color:var(--teal);font-weight:600}.cover svg.coverart{max-height:none;max-width:560px}}
+
+.tp-author{font-family:"Libre Caslon Text",serif;font-size:24px;margin:0 0 4px;color:var(--ink)}.tp-ai{font-size:14px;color:var(--mute);margin:0 0 40px}
+@media print{.tp-author{font-size:17pt}.tp-ai{font-size:10pt}}
